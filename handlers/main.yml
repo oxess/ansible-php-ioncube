@@ -1,0 +1,11 @@
+---
+# ------------------------------------------------------------
+# Handlers for ionCube Loader Role
+# ------------------------------------------------------------
+
+- name: Restart PHP-FPM
+  ansible.builtin.service:
+    name: "{{ ioncube_php_fpm_daemon }}"
+    state: restarted
+  when: ioncube_restart_php_fpm | bool
+  listen: Restart PHP-FPM

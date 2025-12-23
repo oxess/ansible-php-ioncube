@@ -1,0 +1,35 @@
+---
+# ------------------------------------------------------------
+# ionCube Loader Configuration Tasks
+# ------------------------------------------------------------
+
+- name: Find existing PHP conf.d directories
+  ansible.builtin.find:
+    paths: "{{ ioncube_php_conf_base }}"
+    patterns: "conf.d"
+    file_type: directory
+    recurse: true
+  register: php_conf_dirs
+
+- name: Deploy ionCube configuration file
+  ansible.builtin.template:
+    src: ioncube.ini.j2
+    dest: "{{ item.path }}/{{ ioncube_config_priority }}-ioncube.ini"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ php_conf_dirs.files }}"
+  loop_control:
+    label: "{{ item.path }}"
+  notify: Restart PHP-FPM
+  when: ioncube_enabled | bool
+
+- name: Remove ionCube configuration when disabled
+  ansible.builtin.file:
+    path: "{{ item.path }}/{{ ioncube_config_priority }}-ioncube.ini"
+    state: absent
+  loop: "{{ php_conf_dirs.files }}"
+  loop_control:
+    label: "{{ item.path }}"
+  notify: Restart PHP-FPM
+  when: not (ioncube_enabled | bool)

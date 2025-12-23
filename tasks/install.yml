@@ -1,0 +1,65 @@
+---
+# ------------------------------------------------------------
+# ionCube Loader Installation Tasks (Idempotent)
+# ------------------------------------------------------------
+
+- name: Check if ionCube loader is already installed
+  ansible.builtin.stat:
+    path: "{{ ioncube_install_dir }}/{{ ioncube_loader_filename }}"
+  register: ioncube_loader_stat
+
+- name: Create ionCube installation directory
+  ansible.builtin.file:
+    path: "{{ ioncube_install_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Create temporary download directory
+  ansible.builtin.file:
+    path: "{{ ioncube_temp_dir }}"
+    state: directory
+    mode: "0755"
+  when: not ioncube_loader_stat.stat.exists
+
+- name: Download ionCube loaders archive
+  ansible.builtin.get_url:
+    url: "{{ ioncube_download_url }}"
+    dest: "{{ ioncube_temp_dir }}/ioncube_loaders.tar.gz"
+    mode: "0644"
+    timeout: 120
+  register: ioncube_download
+  when: not ioncube_loader_stat.stat.exists
+
+- name: Extract ionCube loaders archive
+  ansible.builtin.unarchive:
+    src: "{{ ioncube_temp_dir }}/ioncube_loaders.tar.gz"
+    dest: "{{ ioncube_temp_dir }}"
+    remote_src: true
+  when: not ioncube_loader_stat.stat.exists
+
+- name: Copy ionCube loader to installation directory
+  ansible.builtin.copy:
+    src: "{{ ioncube_temp_dir }}/ioncube/{{ ioncube_loader_filename }}"
+    dest: "{{ ioncube_install_dir }}/{{ ioncube_loader_filename }}"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0644"
+  when: not ioncube_loader_stat.stat.exists
+  notify: Restart PHP-FPM
+
+- name: Create symlink in PHP extension directory
+  ansible.builtin.file:
+    src: "{{ ioncube_install_dir }}/{{ ioncube_loader_filename }}"
+    dest: "{{ ioncube_php_extension_dir }}/{{ ioncube_loader_filename }}"
+    state: link
+    force: true
+  notify: Restart PHP-FPM
+
+- name: Cleanup temporary download directory
+  ansible.builtin.file:
+    path: "{{ ioncube_temp_dir }}"
+    state: absent
+  when: ioncube_cleanup_archive | bool

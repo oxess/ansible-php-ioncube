@@ -1,0 +1,15 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  gather_facts: true
+
+  pre_tasks:
+    - name: Display test configuration
+      ansible.builtin.debug:
+        msg: >-
+          Testing ionCube with PHP {{ php_version }}
+          on {{ ansible_distribution }} {{ ansible_distribution_release }}
+
+  roles:
+    - role: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') | basename }}"

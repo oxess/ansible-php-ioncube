@@ -1,0 +1,40 @@
+---
+# ------------------------------------------------------------
+# ionCube Loader - Main Tasks
+# ------------------------------------------------------------
+
+- name: Validate PHP version is supported by ionCube
+  ansible.builtin.fail:
+    msg: >-
+      PHP version {{ ioncube_php_version }} is not supported by ionCube.
+      Supported versions: {{ ioncube_supported_php_versions | join(', ') }}.
+      Note: PHP 8.0 is NOT supported by ionCube.
+  when: ioncube_php_version not in ioncube_supported_php_versions
+
+- name: Validate architecture is supported
+  ansible.builtin.fail:
+    msg: >-
+      Architecture {{ ansible_architecture }} is not supported.
+      Supported architectures: x86_64, aarch64.
+  when: ansible_architecture not in ioncube_arch_map
+
+- name: Include OS-specific variables
+  ansible.builtin.include_vars: "{{ ansible_os_family }}.yml"
+
+- name: Get PHP extension directory
+  ansible.builtin.command:
+    cmd: "php{{ ioncube_php_version }} -r 'echo ini_get(\"extension_dir\");'"
+  register: php_extension_dir_result
+  changed_when: false
+  check_mode: false
+
+- name: Set PHP extension directory fact
+  ansible.builtin.set_fact:
+    ioncube_php_extension_dir: "{{ php_extension_dir_result.stdout }}"
+
+- name: Include installation tasks
+  ansible.builtin.include_tasks: install.yml
+  when: ioncube_enabled | bool
+
+- name: Include configuration tasks
+  ansible.builtin.include_tasks: configure.yml

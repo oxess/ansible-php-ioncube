@@ -1,0 +1,181 @@
+---
+- name: Verify ionCube Loader Installation
+  hosts: all
+  become: true
+  gather_facts: true
+
+  vars:
+    test_php_script: "/tmp/test_ioncube.php"
+
+  tasks:
+    - name: Display verification info
+      ansible.builtin.debug:
+        msg: "Verifying ionCube for PHP {{ php_version }}"
+
+    # Check loader file exists
+    - name: Check ionCube loader file exists
+      ansible.builtin.stat:
+        path: "/opt/ioncube/ioncube_loader_lin_{{ php_version }}.so"
+      register: loader_file
+
+    - name: Assert loader file exists
+      ansible.builtin.assert:
+        that:
+          - loader_file.stat.exists
+        fail_msg: "ionCube loader file not found for PHP {{ php_version }}"
+        success_msg: "ionCube loader file exists at /opt/ioncube/"
+
+    # Check symlink in extension directory
+    - name: Get PHP extension directory
+      ansible.builtin.command:
+        cmd: "php{{ php_version }} -r 'echo ini_get(\"extension_dir\");'"
+      register: php_ext_dir
+      changed_when: false
+
+    - name: Check symlink exists in extension directory
+      ansible.builtin.stat:
+        path: "{{ php_ext_dir.stdout }}/ioncube_loader_lin_{{ php_version }}.so"
+      register: loader_symlink
+
+    - name: Assert symlink exists
+      ansible.builtin.assert:
+        that:
+          - loader_symlink.stat.exists
+          - loader_symlink.stat.islnk
+        fail_msg: "ionCube loader symlink not found in {{ php_ext_dir.stdout }}"
+        success_msg: "ionCube loader symlink exists in extension directory"
+
+    # Check ionCube appears in php -v output
+    - name: Check ionCube in PHP version output
+      ansible.builtin.command:
+        cmd: "php{{ php_version }} -v"
+      register: php_version_output
+      changed_when: false
+
+    - name: Display PHP version output
+      ansible.builtin.debug:
+        var: php_version_output.stdout_lines
+
+    - name: Assert ionCube appears in PHP version
+      ansible.builtin.assert:
+        that:
+          - "'ionCube' in php_version_output.stdout or 'the ionCube' in php_version_output.stdout"
+        fail_msg: "ionCube not found in php -v output"
+        success_msg: "ionCube loader appears in PHP version output"
+
+    # Check ini file exists
+    - name: Check ionCube ini file exists in CLI conf.d
+      ansible.builtin.stat:
+        path: "/etc/php/{{ php_version }}/cli/conf.d/00-ioncube.ini"
+      register: ini_file_cli
+
+    - name: Assert ionCube ini file exists
+      ansible.builtin.assert:
+        that:
+          - ini_file_cli.stat.exists
+        fail_msg: "ionCube ini file not found in CLI conf.d"
+        success_msg: "ionCube ini file configured correctly"
+
+    # Verify using native PHP function
+    - name: Create ionCube verification script
+      ansible.builtin.copy:
+        content: |
+          <?php
+          if (extension_loaded('ionCube Loader')) {
+              echo "STATUS: SUCCESS\n";
+              $version = ioncube_loader_version();
+              echo "VERSION: " . $version . "\n";
+              exit(0);
+          } else {
+              echo "STATUS: FAILED\n";
+              echo "ionCube Loader is NOT loaded\n";
+              exit(1);
+          }
+        dest: "{{ test_php_script }}"
+        mode: "0644"
+
+    - name: Run ionCube verification script
+      ansible.builtin.command:
+        cmd: "php{{ php_version }} {{ test_php_script }}"
+      register: verification_result
+      changed_when: false
+
+    - name: Display verification result
+      ansible.builtin.debug:
+        var: verification_result.stdout_lines
+
+    - name: Assert ionCube verification passed
+      ansible.builtin.assert:
+        that:
+          - verification_result.rc == 0
+          - "'STATUS: SUCCESS' in verification_result.stdout"
+        fail_msg: "ionCube verification failed: {{ verification_result.stdout }}"
+        success_msg: "ionCube Loader verification passed"
+
+    # Check Zend extension load order (ionCube should load before opcache)
+    # Note: ionCube may appear with different names in get_loaded_extensions()
+    - name: Check Zend extension load order
+      ansible.builtin.shell:
+        cmd: |
+          php{{ php_version }} -r "
+            \$exts = get_loaded_extensions(true);
+            // Find ionCube (may be listed under different names)
+            \$ioncube_pos = false;
+            foreach (\$exts as \$pos => \$ext) {
+              if (stripos(\$ext, 'ioncube') !== false) {
+                \$ioncube_pos = \$pos;
+                break;
+              }
+            }
+            \$opcache_pos = array_search('Zend OPcache', \$exts);
+            if (\$ioncube_pos !== false) {
+              if (\$opcache_pos === false) {
+                echo 'IONCUBE_ONLY';
+              } elseif (\$ioncube_pos < \$opcache_pos) {
+                echo 'CORRECT';
+              } else {
+                echo 'WRONG_ORDER';
+              }
+            } else {
+              // ionCube may not appear in zend extensions list but still work
+              // Check if ioncube_loader_version() function exists as backup
+              if (function_exists('ioncube_loader_version')) {
+                echo 'IONCUBE_WORKING';
+              } else {
+                echo 'NOT_LOADED';
+              }
+            }
+          "
+      register: load_order_check
+      changed_when: false
+
+    - name: Display load order result
+      ansible.builtin.debug:
+        msg: "Zend extension load order check: {{ load_order_check.stdout }}"
+
+    - name: Assert ionCube loads correctly
+      ansible.builtin.assert:
+        that:
+          - load_order_check.stdout in ['CORRECT', 'IONCUBE_ONLY', 'IONCUBE_WORKING']
+        fail_msg: "ionCube load order issue: {{ load_order_check.stdout }}"
+        success_msg: "ionCube loads correctly ({{ load_order_check.stdout }})"
+
+    # Cleanup
+    - name: Remove test script
+      ansible.builtin.file:
+        path: "{{ test_php_script }}"
+        state: absent
+
+    - name: Final verification summary
+      ansible.builtin.debug:
+        msg: |
+          =========================================
+          ionCube Verification Summary
+          =========================================
+          PHP Version: {{ php_version }}
+          Loader File: OK
+          Symlink: OK
+          PHP -v Output: ionCube detected
+          Native Function Test: PASSED
+          Load Order: {{ load_order_check.stdout }}
+          =========================================

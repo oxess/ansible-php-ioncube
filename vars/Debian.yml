@@ -1,0 +1,13 @@
+---
+# ------------------------------------------------------------
+# Debian/Ubuntu Specific Variables
+# ------------------------------------------------------------
+
+# PHP configuration base directory
+ioncube_php_conf_base: "/etc/php/{{ ioncube_php_version }}"
+
+# PHP SAPIs to configure (will deploy ini to each SAPI's conf.d)
+ioncube_php_sapis:
+  - cli
+  - fpm
+  - apache2

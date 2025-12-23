@@ -1,0 +1,33 @@
+---
+# ------------------------------------------------------------
+# ionCube Loader Internal Variables
+# ------------------------------------------------------------
+
+# Architecture mapping from Ansible facts to ionCube naming convention
+ioncube_arch_map:
+  x86_64: "x86-64"
+  aarch64: "aarch64"
+
+# Detected architecture for ionCube download
+ioncube_arch: "{{ ioncube_arch_map[ansible_architecture] | default('x86-64') }}"
+
+# Full download URL for ionCube loaders archive
+ioncube_download_url: "{{ ioncube_download_base_url }}/ioncube_loaders_lin_{{ ioncube_arch }}.tar.gz"
+
+# ionCube loader filename pattern
+ioncube_loader_filename: "ioncube_loader_lin_{{ ioncube_php_version }}.so"
+
+# Supported PHP versions by ionCube
+# NOTE: PHP 8.0 is NOT supported by ionCube
+ioncube_supported_php_versions:
+  - "7.1"
+  - "7.2"
+  - "7.3"
+  - "7.4"
+  - "8.1"
+  - "8.2"
+  - "8.3"
+  - "8.4"
+
+# Temporary download directory
+ioncube_temp_dir: "/tmp/ioncube_download"

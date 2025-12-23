@@ -1,0 +1,5 @@
+; ionCube Loader configuration
+; This file MUST be loaded BEFORE opcache (hence the {{ ioncube_config_priority }}- prefix)
+; Managed by Ansible - DO NOT EDIT MANUALLY
+
+zend_extension = {{ ioncube_install_dir }}/{{ ioncube_loader_filename }}

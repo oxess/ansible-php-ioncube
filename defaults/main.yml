@@ -1,0 +1,30 @@
+---
+# ------------------------------------------------------------
+# ionCube Loader Configuration - User Variables
+# ------------------------------------------------------------
+
+# PHP version to install ionCube for
+# Defaults to geerlingguy.php's php_version if available
+ioncube_php_version: "{{ php_version | default('8.1') }}"
+
+# ionCube download base URL
+ioncube_download_base_url: "https://downloads.ioncube.com/loader_downloads"
+
+# ionCube installation directory (where .so files are stored)
+ioncube_install_dir: "/opt/ioncube"
+
+# Whether to remove the downloaded archive after extraction
+ioncube_cleanup_archive: true
+
+# ionCube configuration file priority (00 ensures it loads before opcache)
+ioncube_config_priority: "00"
+
+# Enable ionCube loader (set to false to disable without removing)
+ioncube_enabled: true
+
+# Restart PHP-FPM after installation/configuration changes
+ioncube_restart_php_fpm: true
+
+# PHP-FPM service name (auto-detected if not set)
+# Examples: php8.1-fpm, php7.4-fpm
+ioncube_php_fpm_daemon: "php{{ ioncube_php_version }}-fpm"

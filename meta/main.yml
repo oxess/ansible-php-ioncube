@@ -1,0 +1,27 @@
+---
+galaxy_info:
+  role_name: php_ioncube
+  namespace: oxess
+  author: Mikolaj Jeziorny <contact@mikolaj-jeziorny.pl>
+  description: >
+    Ansible role for installing and configuring ionCube Loader for PHP.
+    Supports PHP 7.1, 7.2, 7.4, 8.1, 8.2, 8.3, 8.4 (PHP 8.0 is NOT supported by ionCube).
+    Integrates with geerlingguy.php role.
+  license: MIT
+
+  min_ansible_version: "2.12"
+
+  platforms:
+    - name: Debian
+      versions:
+        - bookworm
+        - trixie
+
+  galaxy_tags:
+    - php
+    - ioncube
+    - encryption
+    - loader
+    - security
+
+dependencies: []

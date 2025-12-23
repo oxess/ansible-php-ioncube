@@ -1,0 +1,84 @@
+---
+- name: Prepare
+  hosts: all
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Install prerequisites
+      ansible.builtin.apt:
+        name:
+          - apt-transport-https
+          - ca-certificates
+          - curl
+          - gnupg
+          - lsb-release
+        state: present
+
+    # Fix for Debian Trixie - libpcre3-dev is replaced by libpcre2-dev
+    - name: Install libpcre2-dev on Trixie (replaces libpcre3-dev)
+      ansible.builtin.apt:
+        name: libpcre2-dev
+        state: present
+      when: ansible_distribution_release == 'trixie'
+
+    - name: Check if Sury repository is needed
+      ansible.builtin.set_fact:
+        # Debian Bookworm has PHP 8.2 by default, Trixie has PHP 8.3/8.4
+        # Sury is needed for all other PHP versions
+        sury_needed: >-
+          {{
+            (ansible_distribution_release == 'bookworm' and php_version != '8.2') or
+            (ansible_distribution_release == 'trixie' and php_version not in ['8.3', '8.4'])
+          }}
+
+    - name: Add Sury PHP repository GPG key
+      ansible.builtin.get_url:
+        url: https://packages.sury.org/php/apt.gpg
+        dest: /usr/share/keyrings/deb.sury.org-php.gpg
+        mode: "0644"
+      when: sury_needed
+
+    - name: Add Sury PHP repository
+      ansible.builtin.apt_repository:
+        repo: >-
+          deb [signed-by=/usr/share/keyrings/deb.sury.org-php.gpg]
+          https://packages.sury.org/php/ {{ ansible_distribution_release }} main
+        state: present
+        filename: sury-php
+      when: sury_needed
+
+    - name: Update apt cache after adding Sury repository
+      ansible.builtin.apt:
+        update_cache: true
+      when: sury_needed
+
+- name: Install PHP
+  hosts: all
+  become: true
+  gather_facts: true
+
+  vars:
+    php_enable_php_fpm: true
+    php_enable_webserver: false
+    php_packages_state: present
+    php_install_recommends: false
+    php_default_version_debian: "{{ php_version }}"
+
+  pre_tasks:
+    # Override packages for Trixie to avoid libpcre3-dev (not in Trixie repos)
+    - name: Set minimal PHP packages for Trixie
+      ansible.builtin.set_fact:
+        php_packages:
+          - "php{{ php_version }}-common"
+          - "php{{ php_version }}-cli"
+          - "php{{ php_version }}-fpm"
+      when: ansible_distribution_release == 'trixie'
+
+  roles:
+    - role: geerlingguy.php
